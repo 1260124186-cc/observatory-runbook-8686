@@ -86,7 +86,10 @@ func ValidTransition(from, to ObservationState) bool {
 }
 func (o Observation) Clone() Observation {
 	c := o
-	c.Exposures = o.Exposures
+	if o.Exposures != nil {
+		c.Exposures = make([]Exposure, len(o.Exposures))
+		copy(c.Exposures, o.Exposures)
+	}
 	if o.Manifest != nil {
 		m := *o.Manifest
 		c.Manifest = &m
