@@ -12,6 +12,9 @@ type Config struct {
 }
 
 func (c Config) EffectiveWorkerCount() int {
+	if c.WorkerCount <= 0 {
+		return 1
+	}
 	if c.WorkerCount > 32 {
 		return 32
 	}
