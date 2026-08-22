@@ -1,0 +1,69 @@
+{
+  "shape": "backend",
+  "service": {
+    "command": "go run ./cmd/observatory",
+    "health": {
+      "method": "GET",
+      "url": "http://127.0.0.1:18080/healthz",
+      "status": 200,
+      "contains": "healthy"
+    },
+    "api": {
+      "method": "POST",
+      "url": "http://127.0.0.1:18080/v1/targets",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"m31\", \"name\": \"Andromeda\", \"ra\": 10.684, \"dec\": 41.269}",
+      "status": 201,
+      "contains": "m31"
+    },
+    "startup_timeout_seconds": 20
+  },
+  "workflow_checks": [
+    {
+      "workflow_id": "create-observation",
+      "method": "POST",
+      "url": "http://127.0.0.1:18080/v1/observations",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"id\": \"obs-runtime-1\", \"target_id\": \"m31\", \"instrument_id\": \"cam-wide\", \"window_start\": \"2030-01-01T02:00:00Z\", \"window_end\": \"2030-01-01T04:00:00Z\", \"exposures\": [{\"filter\": \"luminance\", \"duration_ms\": 1}]}",
+      "status": 201,
+      "contains": "planned"
+    },
+    {
+      "workflow_id": "prepare-observation",
+      "method": "POST",
+      "url": "http://127.0.0.1:18080/v1/observations/obs-runtime-1/prepare",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{}",
+      "status": 200,
+      "contains": "ready"
+    },
+    {
+      "workflow_id": "execute-observation",
+      "method": "POST",
+      "url": "http://127.0.0.1:18080/v1/observations/obs-runtime-1/execute",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{}",
+      "status": 200,
+      "contains": "captured"
+    },
+    {
+      "workflow_id": "archive-observation",
+      "method": "POST",
+      "url": "http://127.0.0.1:18080/v1/observations/obs-runtime-1/archive",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{}",
+      "status": 200,
+      "contains": "archived"
+    }
+  ]
+}
