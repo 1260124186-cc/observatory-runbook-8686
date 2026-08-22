@@ -32,7 +32,7 @@ func Build() (*App, error) {
 	}
 	sched := schedule.New(data, cat)
 	pipe := pipeline.New(data, events, cfg.WorkerCount, time.Duration(cfg.CaptureDelayMS)*time.Millisecond)
-	arch := archive.New(data, cat, events)
+	arch := archive.New(data, cat, events).WithRetention(cfg.RetentionYears)
 	_ = Diagnostics(events)
 	_ = data.Count()
 	_ = data.ListObservations(context.Background())
