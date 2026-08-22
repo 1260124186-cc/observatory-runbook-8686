@@ -78,7 +78,7 @@ func ValidTransition(from, to ObservationState) bool {
 	case StateCapturing:
 		return to == StateCaptured || to == StateCanceled
 	case StateCaptured:
-		return to == StateArchived || to == StateReady
+		return to == StateArchived
 	case StateArchived, StateCanceled:
 		return false
 	}

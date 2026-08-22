@@ -25,14 +25,25 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 	if err != nil {
 		return model.Observation{}, err
 	}
-	if o.State == model.StateArchived {
-		return model.Observation{}, fmt.Errorf("execute requires ready state")
+	if o.State != model.StateReady {
+		return model.Observation{}, fmt.Errorf("%w: execute requires ready state", model.ErrInvalidState)
 	}
-	if _, err = s.data.UpdateObservation(ctx, id, func(v *model.Observation) error { v.State = model.StateCapturing; return nil }); err != nil {
+	if _, err = s.data.UpdateObservation(ctx, id, func(v *model.Observation) error {
+		if v.State != model.StateReady {
+			return fmt.Errorf("%w: %s -> %s", model.ErrInvalidState, v.State, model.StateCapturing)
+		}
+		v.State = model.StateCapturing
+		return nil
+	}); err != nil {
 		return model.Observation{}, err
 	}
 	if err = s.captureAll(ctx, o); err != nil {
-		_, _ = s.data.UpdateObservation(context.Background(), id, func(v *model.Observation) error { v.State = model.StateReady; return nil })
+		_, _ = s.data.UpdateObservation(context.Background(), id, func(v *model.Observation) error {
+			if v.State == model.StateCapturing {
+				v.State = model.StateReady
+			}
+			return nil
+		})
 		return model.Observation{}, err
 	}
 	cal := NewCalibrator(s.events)
@@ -52,6 +63,9 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 		}
 		if err := QualityGate(ctx, v.Exposures); err != nil {
 			return err
+		}
+		if !model.ValidTransition(v.State, model.StateCaptured) {
+			return fmt.Errorf("%w: %s -> %s", model.ErrInvalidState, v.State, model.StateCaptured)
 		}
 		v.State = model.StateCaptured
 		return nil

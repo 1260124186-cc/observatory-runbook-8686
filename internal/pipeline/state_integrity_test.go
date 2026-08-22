@@ -1,0 +1,3 @@
+package pipeline
+import("context";"testing";"time";"example.com/observatory-runbook/internal/model";"example.com/observatory-runbook/internal/store";"example.com/observatory-runbook/internal/telemetry")
+func TestExecuteRequiresReadyState(t *testing.T){d:=store.New(); o:=model.Observation{ID:"o",State:model.StatePlanned,WindowStart:time.Now().Add(-time.Hour),WindowEnd:time.Now().Add(time.Hour),Exposures:[]model.Exposure{{ID:"e",Filter:"red",DurationMS:1}}}; _=d.PutObservation(context.Background(),o); if _,err:=New(d,telemetry.New(),1,0).Execute(context.Background(),o.ID); err==nil{t.Fatal("planned observation must not execute")} }

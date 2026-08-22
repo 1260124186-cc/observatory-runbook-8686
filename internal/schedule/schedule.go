@@ -55,10 +55,10 @@ func (s *Service) Get(ctx context.Context, id string) (model.Observation, error)
 }
 func (s *Service) Transition(ctx context.Context, id string, to model.ObservationState) (model.Observation, error) {
 	return s.data.UpdateObservation(ctx, id, func(o *model.Observation) error {
-		if o.State.Terminal() && o.State != model.StateArchived {
+		if o.State == model.StateCanceled {
 			return model.ErrCanceled
 		}
-		if o.State != model.StateArchived && !model.ValidTransition(o.State, to) {
+		if !model.ValidTransition(o.State, to) {
 			return fmt.Errorf("%w: %s -> %s", model.ErrInvalidState, o.State, to)
 		}
 		o.State = to

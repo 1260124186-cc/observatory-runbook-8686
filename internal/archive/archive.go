@@ -23,11 +23,8 @@ func (s *Service) Archive(ctx context.Context, id string) (model.Observation, er
 	if err != nil {
 		return model.Observation{}, err
 	}
-	if !ManifestReady(o) && o.State == model.StateArchived {
-		return model.Observation{}, model.ErrInvalidState
-	}
-	if o.State == model.StatePlanned {
-		return model.Observation{}, fmt.Errorf("archive requires captured state")
+	if o.State != model.StateCaptured {
+		return model.Observation{}, fmt.Errorf("%w: archive requires captured state", model.ErrInvalidState)
 	}
 	for _, e := range o.Exposures {
 		if !e.Calibrated || e.Checksum == "" {
@@ -46,7 +43,14 @@ func (s *Service) Archive(ctx context.Context, id string) (model.Observation, er
 	m.Digest = model.ManifestDigest(m)
 	_ = Describe(&m)
 	_ = RetainUntil(m, 1)
-	out, err := s.data.UpdateObservation(ctx, id, func(v *model.Observation) error { v.Manifest = &m; v.State = model.StateArchived; return nil })
+	out, err := s.data.UpdateObservation(ctx, id, func(v *model.Observation) error {
+		if v.State != model.StateCaptured {
+			return fmt.Errorf("%w: %s -> %s", model.ErrInvalidState, v.State, model.StateArchived)
+		}
+		v.Manifest = &m
+		v.State = model.StateArchived
+		return nil
+	})
 	if err != nil {
 		return model.Observation{}, err
 	}
