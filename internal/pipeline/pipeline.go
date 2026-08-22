@@ -32,20 +32,31 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 		return model.Observation{}, err
 	}
 	if err = s.captureAll(ctx, o); err != nil {
-		_, _ = s.data.UpdateObservation(context.Background(), id, func(v *model.Observation) error { v.State = model.StateReady; return nil })
+		_, _ = s.data.UpdateObservation(context.Background(), id, func(v *model.Observation) error {
+			if v.State == model.StateCapturing {
+				v.State = model.StateReady
+			}
+			return nil
+		})
 		return model.Observation{}, err
 	}
 	cal := NewCalibrator(s.events)
 	if _, err = s.data.UpdateObservation(ctx, id, func(v *model.Observation) error {
 		progress := NewProgress(len(v.Exposures))
 		for i := range v.Exposures {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			v.Exposures[i].Checksum = model.ExposureChecksum(o.ID, v.Exposures[i].Filter, v.Exposures[i].DurationMS)
 			v.Exposures[i].Calibrated = true
 			v.Exposures[i].Quality = "good"
 			if err := cal.Check(ctx, v.Exposures[i]); err != nil {
 				return err
 			}
-			progress.Mark()
+			progress.MarkContext(ctx)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if !progress.Done() {
 			return fmt.Errorf("capture progress incomplete: %s", progress.String())
@@ -56,17 +67,30 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 		v.State = model.StateCaptured
 		return nil
 	}); err != nil {
+		if _, ferr := s.data.UpdateObservation(context.Background(), id, func(v *model.Observation) error {
+			if v.State == model.StateCapturing {
+				v.State = model.StateReady
+			}
+			return nil
+		}); ferr != nil {
+			return model.Observation{}, ferr
+		}
 		return model.Observation{}, err
 	}
 	return s.data.GetObservation(ctx, id)
 }
 
 func (s *Service) captureAll(ctx context.Context, o model.Observation) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	jobs := make(chan int)
 	errs := make(chan error, 1)
 	done := make(chan struct{})
 	progress := NewProgress(len(o.Exposures))
 	var workers sync.WaitGroup
+	var once sync.Once
+	cancelJobs := func() { once.Do(func() { close(jobs) }) }
 	for w := 0; w < s.workers; w++ {
 		workers.Add(1)
 		go func() {
@@ -77,7 +101,14 @@ func (s *Service) captureAll(ctx context.Context, o model.Observation) error {
 					return
 				default:
 				}
-				time.Sleep(s.delay)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(s.delay):
+				}
+				if ctx.Err() != nil {
+					return
+				}
 				e := o.Exposures[idx]
 				e.Checksum = model.ExposureChecksum(o.ID, e.Filter, e.DurationMS)
 				s.events.EmitContext(ctx, "exposure.captured", map[string]string{"observation": o.ID, "exposure": e.ID})
@@ -86,15 +117,19 @@ func (s *Service) captureAll(ctx context.Context, o model.Observation) error {
 		}()
 	}
 	go func() {
+		defer cancelJobs()
 		for idx := range o.Exposures {
 			select {
 			case jobs <- idx:
 			case <-ctx.Done():
-				errs <- ctx.Err()
+				select {
+				case errs <- ctx.Err():
+				default:
+				}
 				return
 			}
 		}
-		close(jobs)
+		cancelJobs()
 		workers.Wait()
 		close(done)
 	}()
@@ -102,8 +137,20 @@ func (s *Service) captureAll(ctx context.Context, o model.Observation) error {
 	case <-done:
 		return nil
 	case err := <-errs:
+		cancelJobs()
+		workers.Wait()
+		select {
+		case <-done:
+		default:
+		}
 		return err
 	case <-ctx.Done():
+		cancelJobs()
+		workers.Wait()
+		select {
+		case <-done:
+		default:
+		}
 		return ctx.Err()
 	}
 }
