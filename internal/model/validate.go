@@ -25,6 +25,9 @@ func (i Instrument) Validate() error {
 	if i.ApertureMM <= 0 {
 		return fmt.Errorf("aperture must be positive")
 	}
+	if len(i.Filters) == 0 {
+		return fmt.Errorf("instrument must have at least one filter")
+	}
 	return nil
 }
 func (o Observation) Validate() error {

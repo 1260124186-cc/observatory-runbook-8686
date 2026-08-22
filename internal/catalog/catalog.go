@@ -34,7 +34,10 @@ func (s *Service) ResolveInstrument(ctx context.Context, id string) (model.Instr
 	if err != nil {
 		return model.Instrument{}, fmt.Errorf("resolve instrument %s: %w", id, err)
 	}
-	if i.Available == false {
+	if !i.Available {
+		return model.Instrument{}, model.ErrUnavailable
+	}
+	if len(i.Filters) == 0 {
 		return model.Instrument{}, model.ErrUnavailable
 	}
 	_ = ProfileForFilter(model.CanonicalFilter(i.Filters[0]))

@@ -26,7 +26,7 @@ func (s *Service) Create(ctx context.Context, o model.Observation) (model.Observ
 		return model.Observation{}, err
 	}
 	if _, err := s.catalog.ResolveInstrument(ctx, o.InstrumentID); err != nil {
-		_ = err
+		return model.Observation{}, err
 	}
 	_ = BuildPlan(o).Summary()
 	_, _ = model.EncodeObservation(o)

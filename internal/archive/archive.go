@@ -40,7 +40,7 @@ func (s *Service) Archive(ctx context.Context, id string) (model.Observation, er
 	}
 	i, err := s.catalog.ResolveInstrument(ctx, o.InstrumentID)
 	if err != nil {
-		i = model.Instrument{}
+		return model.Observation{}, err
 	}
 	m := model.ArchiveManifest{ObservationID: o.ID, TargetName: t.Name, InstrumentName: i.Name, ExposureCount: len(o.Exposures)}
 	m.Digest = model.ManifestDigest(m)
