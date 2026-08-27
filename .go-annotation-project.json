@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "name": "observatory-runbook",
+  "summary": "协调天文台观测计划、仪器准备、曝光执行与数据归档的本地服务",
+  "user_roles": [
+    "值班观测员",
+    "科研协调员",
+    "数据管理员"
+  ],
+  "entities": [
+    "target",
+    "instrument",
+    "observation",
+    "exposure",
+    "archive-manifest"
+  ],
+  "workflows": [
+    {
+      "id": "create-observation",
+      "name": "创建观测计划",
+      "actor": "值班观测员",
+      "entry": "POST /v1/observations",
+      "steps": [
+        "校验目标和时间窗",
+        "生成 planned 观测批次"
+      ],
+      "success": "返回带唯一标识的 planned 观测",
+      "failure": "未知目标或非法时间窗返回可识别错误",
+      "verification": "API 创建后读取观测状态"
+    },
+    {
+      "id": "prepare-observation",
+      "name": "准备观测",
+      "actor": "值班观测员",
+      "entry": "POST /v1/observations/{id}/prepare",
+      "steps": [
+        "解析目标与仪器配置",
+        "建立校准步骤和执行上下文"
+      ],
+      "success": "观测进入 ready 状态",
+      "failure": "仪器不可用或观测不存在时拒绝准备",
+      "verification": "API 准备后状态为 ready"
+    },
+    {
+      "id": "execute-observation",
+      "name": "执行观测",
+      "actor": "值班观测员",
+      "entry": "POST /v1/observations/{id}/execute",
+      "steps": [
+        "运行曝光采集流水线",
+        "校准并检查每个曝光产物"
+      ],
+      "success": "观测进入 captured 且拥有已校验曝光",
+      "failure": "上下文取消或采集失败时返回原因并保留状态",
+      "verification": "API 执行后读取曝光和状态"
+    },
+    {
+      "id": "archive-observation",
+      "name": "归档观测",
+      "actor": "数据管理员",
+      "entry": "POST /v1/observations/{id}/archive",
+      "steps": [
+        "验证曝光校验状态",
+        "写入不可变归档清单"
+      ],
+      "success": "观测进入 archived 并返回清单摘要",
+      "failure": "存在未校验曝光时拒绝归档",
+      "verification": "API 归档后读取 manifest"
+    }
+  ],
+  "module_plan": [
+    {
+      "package": "internal/catalog",
+      "workflow_ids": [
+        "create-observation",
+        "prepare-observation"
+      ]
+    },
+    {
+      "package": "internal/schedule",
+      "workflow_ids": [
+        "create-observation",
+        "prepare-observation"
+      ]
+    },
+    {
+      "package": "internal/pipeline",
+      "workflow_ids": [
+        "execute-observation"
+      ]
+    },
+    {
+      "package": "internal/archive",
+      "workflow_ids": [
+        "archive-observation"
+      ]
+    },
+    {
+      "package": "internal/api",
+      "workflow_ids": [
+        "create-observation",
+        "prepare-observation",
+        "execute-observation",
+        "archive-observation"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "observation creation API",
+      "workflow_ids": [
+        "create-observation"
+      ]
+    },
+    {
+      "name": "observation preparation API",
+      "workflow_ids": [
+        "prepare-observation"
+      ]
+    },
+    {
+      "name": "exposure execution API",
+      "workflow_ids": [
+        "execute-observation"
+      ]
+    },
+    {
+      "name": "archive API",
+      "workflow_ids": [
+        "archive-observation"
+      ]
+    }
+  ]
+}
