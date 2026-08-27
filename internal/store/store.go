@@ -7,9 +7,10 @@ import (
 )
 
 func snapshot(o model.Observation) model.Observation {
-	c := o
-	c.Exposures = o.Exposures
-	return c
+	// Return a fully isolated copy so callers that mutate the returned
+	// snapshot (e.g. temporarily adjusting exposure filters) can never leak
+	// those changes back into the stored observation.
+	return o.Clone()
 }
 
 type Memory struct {
