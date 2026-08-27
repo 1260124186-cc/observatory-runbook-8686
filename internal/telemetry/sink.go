@@ -18,6 +18,9 @@ type Sink struct {
 
 func New() *Sink { return &Sink{events: make([]Event, 0, 32)} }
 func (s *Sink) EmitContext(ctx context.Context, name string, fields map[string]string) {
+	if ctx.Err() != nil {
+		return
+	}
 	s.Emit(name, fields)
 }
 
