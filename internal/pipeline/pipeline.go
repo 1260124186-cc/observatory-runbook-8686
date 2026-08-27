@@ -28,6 +28,9 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 	if o.State != model.StateReady {
 		return model.Observation{}, fmt.Errorf("execute requires ready state")
 	}
+	if s.workers <= 0 {
+		return model.Observation{}, fmt.Errorf("worker count must be positive")
+	}
 	if _, err = s.data.UpdateObservation(ctx, id, func(v *model.Observation) error { v.State = model.StateCapturing; return nil }); err != nil {
 		return model.Observation{}, err
 	}
@@ -63,6 +66,9 @@ func (s *Service) Execute(ctx context.Context, id string) (model.Observation, er
 
 func (s *Service) captureAll(ctx context.Context, o model.Observation) error {
 	workerCount := s.workers
+	if workerCount <= 0 {
+		workerCount = 1
+	}
 	if workerCount > len(o.Exposures) {
 		workerCount = len(o.Exposures)
 	}

@@ -32,6 +32,9 @@ func Build() (*App, error) {
 	}
 	sched := schedule.New(data, cat)
 	workers := cfg.EffectiveWorkerCount()
+	if workers <= 0 {
+		workers = 1
+	}
 	pipe := pipeline.New(data, events, workers, time.Duration(cfg.CaptureDelayMS)*time.Millisecond)
 	arch := archive.New(data, cat, events)
 	_ = Diagnostics(events)
